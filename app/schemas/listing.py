@@ -47,6 +47,23 @@ class ListingResponse(BaseModel):
     is_active: bool
 
 
+class ListingCardResponse(BaseModel):
+    # Liste ekraninda kart olarak gosterilecek ilan ozeti.
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    price: Decimal
+    district: str
+    area_m2: float | None
+    room_count_total: int | None
+    lifestyle_score: float | None
+    price_verdict: str | None
+    source: str | None
+    latitude: float | None
+    longitude: float | None
+
+
 class ListingQueryParams(BaseModel):
     # Liste endpointinde kullanilan filtre, siralama ve sayfalama parametrelerini toplar.
     city: str | None = None
@@ -80,13 +97,13 @@ class ListingQueryParams(BaseModel):
 
 class ListingListResponse(BaseModel):
     # Sayfalanmis ilan cevabi; frontend listeleme ekranlarini bununla kurar.
-    items: list[ListingResponse]
+    items: list[ListingCardResponse]
     total: int
     page: int
     page_size: int
     total_pages: int
 
     @classmethod
-    def create(cls, *, items: list[ListingResponse], total: int, page: int, page_size: int) -> "ListingListResponse":
+    def create(cls, *, items: list[ListingCardResponse], total: int, page: int, page_size: int) -> "ListingListResponse":
         total_pages = ceil(total / page_size) if total > 0 else 0
         return cls(items=items, total=total, page=page, page_size=page_size, total_pages=total_pages)

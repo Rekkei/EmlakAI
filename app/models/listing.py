@@ -59,6 +59,13 @@ class Listing(Base):
     last_ingested_run_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # is_active, ilanin yayinda olup olmadigini gosterir.
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Lifestyle score for the listing (1-10 scale)
+    lifestyle_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Price analysis fields
+    price_market_avg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    price_verdict: Mapped[str | None] = mapped_column(String(20), nullable=True)  # 'overpriced', 'fair', 'underpriced'
+    price_trend_direction: Mapped[str | None] = mapped_column(String(10), nullable=True)  # 'up', 'down', 'stable'
+    price_comparables_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # source alanlari, ilanin hangi sistemden geldiginin izlenmesini ve tekrarlarin engellenmesini saglar.
     source: Mapped[str] = mapped_column(String(100), nullable=False)
     source_listing_id: Mapped[str] = mapped_column(String(255), nullable=False)

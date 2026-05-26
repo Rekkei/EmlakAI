@@ -22,6 +22,16 @@ services:
     ports:
       - "6379:6379"
 
+  ollama:
+    image: ollama/ollama
+    container_name: emlakai-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+
   backend:
     build: .
     container_name: emlakai-backend
@@ -33,6 +43,8 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_started
+      ollama:
         condition: service_started
 
   worker:
@@ -46,6 +58,9 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+      ollama:
+        condition: service_started
 
 volumes:
   postgres_data:
+  ollama_data:

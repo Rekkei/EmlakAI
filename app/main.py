@@ -2,20 +2,36 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from fastapi import Request
 
 from app.core.config import settings
 from app.core.exceptions import AppException
 from app.core.logging import setup_logging, get_logger
 from app.database.seed import seed_listings_if_empty
 from app.database.session import SessionLocal
+from app.routes.agents import router as agents_router
+from app.routes.chat import router as chat_router
+from app.routes.comparison import router as comparison_router
+from app.routes.email_notifications import router as email_router
 from app.routes.ingestion import router as ingestion_router
+from app.routes.lifestyle import router as lifestyle_router
 from app.routes.listings import router as listings_router
+from app.routes.price_analysis import router as price_analysis_router
+from app.routes.profile import router as profile_router
 from app.routes.qa import router as qa_router
+from app.routes.recommendation import router as recommendation_router
+from app.routes.saved import router as saved_router
 
 setup_logging(settings.log_level)
 logger = get_logger(__name__)
 
 app = FastAPI(title=settings.app_name, version=settings.app_version)
+
+# Mount static files and templates
+app.mount("/static", StaticFiles(directory="app/static"), name="static")
+templates = Jinja2Templates(directory="app/templates")
 
 app.add_middleware(
     CORSMiddleware,
@@ -119,12 +135,53 @@ def on_startup():
     logger.info("Application started", extra={"environment": settings.environment})
 
 
+app.include_router(agents_router)
 app.include_router(listings_router)
 app.include_router(ingestion_router)
+app.include_router(profile_router)
+app.include_router(lifestyle_router)
+app.include_router(price_analysis_router)
+app.include_router(comparison_router)
+app.include_router(recommendation_router)
 app.include_router(qa_router)
+app.include_router(chat_router)
+app.include_router(saved_router)
+app.include_router(email_router)
 
 
+# Template Routes
 @app.get("/")
+def dashboard(request: Request):
+    """Render dashboard page"""
+    return templates.TemplateResponse("dashboard.html", {"request": request})
+
+
+@app.get("/analyze")
+def analyze(request: Request):
+    """Render analyze page"""
+    return templates.TemplateResponse("analyze.html", {"request": request})
+
+
+@app.get("/engines")
+def engines(request: Request):
+    """Render engines test page"""
+    return templates.TemplateResponse("engines.html", {"request": request})
+
+
+@app.get("/listings")
+def listings_page(request: Request):
+    """Render listings page"""
+    return templates.TemplateResponse("listings_emlakjet.html", {"request": request})
+
+
+@app.get("/saved")
+def saved_page(request: Request):
+    """Render saved listings page"""
+    return templates.TemplateResponse("saved.html", {"request": request})
+
+
+@app.get("/health")
 def health_check():
+    """API health check endpoint"""
     logger.debug("Health check called")
     return {"status": "ok", "message": "EmlakAI backend is running"}

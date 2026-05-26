@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     environment: str = "development"
 
-    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/emlakai"
+    database_url: str = "postgresql+psycopg://postgres:postgres@postgres:5432/emlakai"
     redis_url: str = "redis://localhost:6379/0"
 
     # Provider configuration
@@ -16,6 +16,11 @@ class Settings(BaseSettings):
     emlakjet_search_url: str = "https://www.emlakjet.com/satilik-konut/"
     provider_request_timeout_seconds: int = 20
     provider_max_items: int = 20
+
+    # OpenStreetMap APIs
+    overpass_url: str = "https://overpass-api.de/api/interpreter"
+    nominatim_url: str = "https://nominatim.openstreetmap.org"
+    user_agent: str = "EmlakAI/1.0"
 
     # Guvenli varsayilan: seed startup'ta kapali gelir, sadece gerekiyorsa acilir.
     seed_on_startup: bool = False

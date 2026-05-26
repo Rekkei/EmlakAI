@@ -3,7 +3,6 @@ from datetime import datetime, timezone
 from typing import Callable
 from uuid import uuid4
 
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 from pydantic import ValidationError
 from sqlalchemy import delete
@@ -56,7 +55,6 @@ def _build_payload(item: IncomingListingPayload) -> dict[str, str | Decimal | fl
         "images": item.images,
         "published_at": item.published_at,
         "source_updated_at": item.source_updated_at,
-        "is_active": item.is_active,
         "source": item.source,
         "source_listing_id": item.source_listing_id,
         "source_url": item.source_url,
@@ -170,48 +168,27 @@ def _upsert_listing(
     payload.pop("is_active", None)
 
     if existing is None:
-        # Race-safe insert: baska worker ayni anda eklerse unique hatasi yerine conflict ignore edilir.
-        insert_stmt = (
-            pg_insert(Listing)
-            .values(
-                **payload,
-                is_active=True,
-                first_seen_at=seen_at,
-                last_seen_at=seen_at,
-                deactivated_at=None,
-                last_ingested_run_id=run_id,
-            )
-            .on_conflict_do_nothing(
-                index_elements=[Listing.source, Listing.source_listing_id],
-            )
-            .returning(Listing.id)
+        new_listing = Listing(
+            **payload,
+            is_active=True,
+            first_seen_at=seen_at,
+            last_seen_at=seen_at,
+            deactivated_at=None,
+            last_ingested_run_id=run_id,
         )
-        inserted_id = db.execute(insert_stmt).scalar_one_or_none()
-
-        if inserted_id is not None:
-            _sync_listing_images(db, int(inserted_id), item.images)
-            _create_ingestion_record(
-                db,
-                raw_payload=raw_payload,
-                status="inserted",
-                detail="Yeni ilan eklendi.",
-                source=item.source,
-                source_listing_id=item.source_listing_id,
-                listing_id=int(inserted_id),
-            )
-            return "inserted", False
-
-        # Conflict olduysa kayit artik vardir; taze kaydi okuyup normal update/skip akisina devam et.
-        existing = (
-            db.query(Listing)
-            .filter(
-                Listing.source == item.source,
-                Listing.source_listing_id == item.source_listing_id,
-            )
-            .first()
+        db.add(new_listing)
+        db.flush()
+        _sync_listing_images(db, int(new_listing.id), item.images)
+        _create_ingestion_record(
+            db,
+            raw_payload=raw_payload,
+            status="inserted",
+            detail="Yeni ilan eklendi.",
+            source=item.source,
+            source_listing_id=item.source_listing_id,
+            listing_id=int(new_listing.id),
         )
-        if existing is None:
-            raise RuntimeError("upsert conflict detected but listing not found after insert")
+        return "inserted", False
 
     was_reactivated = bool(existing.is_active is False)
 

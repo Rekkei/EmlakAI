@@ -25,7 +25,7 @@ def upgrade() -> None:
 
     # Mevcut seed kayitlarin yeni yapida bos kalmamasi icin geriye donuk doldurma yapilir.
     op.execute("UPDATE listings SET source = 'seed' WHERE source IS NULL")
-    op.execute("UPDATE listings SET source_listing_id = id::text WHERE source_listing_id IS NULL")
+    op.execute("UPDATE listings SET source_listing_id = CAST(id AS TEXT) WHERE source_listing_id IS NULL")
 
     # Ayni kaynaktan gelen ayni ilan ikinci kez ayri satir olarak yazilamasin diye benzersizlik eklenir.
     op.create_unique_constraint(
