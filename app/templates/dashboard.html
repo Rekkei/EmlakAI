@@ -4,256 +4,114 @@
 
 {% block content %}
 <div class="dashboard-page">
+
     <!-- Hero Section -->
-    <section class="hero">
-        <div class="hero-content">
-            <h1 class="hero-title">EmlakAI</h1>
-            <p class="hero-tagline">AI-Powered Real Estate Intelligence</p>
-            <div class="hero-status">
-                <span class="status-badge">
-                    <span class="status-dot-hero"></span>
-                    <span id="systemStatus">Sistem Hazır</span>
-                </span>
-            </div>
-            <button class="btn btn-primary btn-lg" onclick="trainAllModels()">
-                <span>🚀 Sistemi Başlat</span>
-            </button>
-            <div id="trainingProgress" class="training-progress" style="display:none;">
-                <div class="progress-bar">
-                    <div class="progress-fill" id="progressFill"></div>
+    <section class="hero-v2">
+        <div class="hero-v2-inner">
+            <span class="hero-eyebrow">AI Odaklı Gayrimenkul</span>
+            <h1 class="hero-main-title">Hayalinizdeki Evi<br>AI ile Bulun</h1>
+            <p class="hero-subtitle">Türkiye'nin en akıllı emlak arama platformu — fiyat analizi, yaşam kalitesi skoru ve kişisel öneriler.</p>
+
+            <div class="hero-search-wrap">
+                <div class="hero-search-bar">
+                    <span class="hero-search-icon">📍</span>
+                    <input type="text" id="heroSearch" class="hero-search-input" placeholder="Şehir, ilçe ya da mahalle ara...">
+                    <button class="hero-search-btn" onclick="handleHeroSearch()">Ara</button>
                 </div>
-                <p id="trainingStatus">Modeller eğitiliyor...</p>
+                <div class="hero-chips">
+                    <button class="hero-chip" onclick="setHeroSearch('Kadıköy')">Kadıköy</button>
+                    <button class="hero-chip" onclick="setHeroSearch('Beşiktaş')">Beşiktaş</button>
+                    <button class="hero-chip" onclick="setHeroSearch('3+1')">3+1</button>
+                    <button class="hero-chip" onclick="setHeroSearch('İstanbul')">İstanbul</button>
+                    <button class="hero-chip" onclick="setHeroSearch('Ataşehir')">Ataşehir</button>
+                </div>
             </div>
         </div>
     </section>
 
-    <!-- Metric Cards -->
-    <section class="metrics">
-        <h2 class="section-title">Sistem Metrikleri</h2>
-        <div class="metrics-grid">
-            <div class="metric-card glass">
-                <div class="metric-label">Toplam İlan</div>
-                <div class="metric-value" id="totalListings">-</div>
-                <div class="metric-description">Veritabanında aktif</div>
+    <!-- AI Features Section -->
+    <section class="features-section">
+        <h2 class="features-title">AI Özellikleri</h2>
+        <div class="feature-cards">
+
+            <div class="feature-card glass">
+                <div class="feature-icon fi-price">📊</div>
+                <h3 class="feature-name">Fiyat Analizi</h3>
+                <p class="feature-desc">XGBoost ile değer tahmini. Overpriced / fair / underpriced verir.</p>
             </div>
-            <div class="metric-card glass">
-                <div class="metric-label">Aktif Modeller</div>
-                <div class="metric-value" id="activeModels">-</div>
-                <div class="metric-description">Eğitilmiş ML modelleri</div>
+
+            <div class="feature-card glass">
+                <div class="feature-icon fi-lifestyle">🌿</div>
+                <h3 class="feature-name">Yaşam Skoru</h3>
+                <p class="feature-desc">Çevredeki okul, hastane, metro ve park verisiyle 1–10 skor.</p>
             </div>
-            <div class="metric-card glass">
-                <div class="metric-label">Ollama Durumu</div>
-                <div class="metric-value" id="ollamaStatusText">-</div>
-                <div class="metric-description">mistral modeli</div>
+
+            <div class="feature-card glass">
+                <div class="feature-icon fi-rec">✨</div>
+                <h3 class="feature-name">Akıllı Öneri</h3>
+                <p class="feature-desc">Davranışınıza göre SVD ile kişiselleştirilmiş ilan önerileri.</p>
             </div>
-            <div class="metric-card glass">
-                <div class="metric-label">Son Analiz</div>
-                <div class="metric-value" id="lastAnalysisTime">-</div>
-                <div class="metric-description">Milisaniye cinsinden</div>
-            </div>
+
         </div>
     </section>
 
-    <!-- Engine Cards -->
-    <section class="engines">
-        <h2 class="section-title">AI Engines</h2>
-        <div class="engines-grid">
-            <!-- Profile Engine -->
-            <div class="engine-card glass engine-profile">
-                <div class="engine-header">
-                    <h3 class="engine-name">Profile Engine</h3>
-                    <span class="engine-badge">ML</span>
-                </div>
-                <p class="engine-description">K-Means clustering ile kullanıcı profili öğrenir. 4 cluster'a ayırır: budget_conscious, luxury_seeker, location_first, balanced.</p>
-                <div class="engine-status">
-                    <span class="status-dot" id="profileStatus"></span>
-                    <span id="profileStatusText">Kontrol ediliyor...</span>
-                </div>
-                <button class="btn btn-secondary" onclick="navigateTo('/analyze')">Test Et</button>
-            </div>
-
-            <!-- Lifestyle Engine -->
-            <div class="engine-card glass engine-lifestyle">
-                <div class="engine-header">
-                    <h3 class="engine-name">Lifestyle Engine</h3>
-                    <span class="engine-badge">RAG</span>
-                </div>
-                <p class="engine-description">Overpass API ile POI verisi çeker ve Mistral LLM ile yaşam kalitesi skoru hesaplar (1-10).</p>
-                <div class="engine-status">
-                    <span class="status-dot" id="lifestyleStatus"></span>
-                    <span id="lifestyleStatusText">Kontrol ediliyor...</span>
-                </div>
-                <button class="btn btn-secondary" onclick="navigateTo('/analyze')">Test Et</button>
-            </div>
-
-            <!-- Price Engine -->
-            <div class="engine-card glass engine-price">
-                <div class="engine-header">
-                    <h3 class="engine-name">Price Engine</h3>
-                    <span class="engine-badge">ML</span>
-                </div>
-                <p class="engine-description">XGBoost regression modeli ile fiyat tahmini yapar. Gerçek fiyatla karşılaştırarak overpriced/fair/underpriced verir.</p>
-                <div class="engine-status">
-                    <span class="status-dot" id="priceStatus"></span>
-                    <span id="priceStatusText">Kontrol ediliyor...</span>
-                </div>
-                <button class="btn btn-secondary" onclick="navigateTo('/analyze')">Test Et</button>
-            </div>
-
-            <!-- Comparison Engine -->
-            <div class="engine-card glass engine-comparison">
-                <div class="engine-header">
-                    <h3 class="engine-name">Comparison Engine</h3>
-                    <span class="engine-badge">Hybrid</span>
-                </div>
-                <p class="engine-description">Kullanıcı profiline göre multiple ilanları akıllıca karşılaştırır. LLM ile trade-off analizi yapar.</p>
-                <div class="engine-status">
-                    <span class="status-dot" id="comparisonStatus"></span>
-                    <span id="comparisonStatusText">Kontrol ediliyor...</span>
-                </div>
-                <button class="btn btn-secondary" onclick="navigateTo('/analyze')">Test Et</button>
-            </div>
-
-            <!-- Recommendation Engine -->
-            <div class="engine-card glass engine-recommendation">
-                <div class="engine-header">
-                    <h3 class="engine-name">Recommendation Engine</h3>
-                    <span class="engine-badge">ML</span>
-                </div>
-                <p class="engine-description">SVD collaborative filtering ile kişiselleştirilmiş İlan önerileri. Cold-start ve LLM açıklamaları.</p>
-                <div class="engine-status">
-                    <span class="status-dot" id="recommendationStatus"></span>
-                    <span id="recommendationStatusText">Kontrol ediliyor...</span>
-                </div>
-                <button class="btn btn-secondary" onclick="navigateTo('/analyze')">Test Et</button>
-            </div>
+    <!-- CTA Buttons -->
+    <section class="cta-section">
+        <div class="cta-row">
+            <a href="/listings" class="btn-cta btn-cta-green">🏠 Tüm İlanları Gör</a>
+            <a href="#" class="btn-cta btn-cta-purple" id="chatCta">💬 AI ile Sohbet Et</a>
+            <a href="/analyze" class="btn-cta btn-cta-amber">✨ AI Analizi Başlat</a>
         </div>
     </section>
+
 </div>
-
 {% endblock %}
 
 {% block extra_js %}
 <script>
-    // Dashboard initialization
+    function handleHeroSearch() {
+        const q = document.getElementById('heroSearch').value.trim();
+        if (q) window.location.href = '/listings?search=' + encodeURIComponent(q);
+        else window.location.href = '/listings';
+    }
+
+    function setHeroSearch(val) {
+        document.getElementById('heroSearch').value = val;
+        handleHeroSearch();
+    }
+
+    document.getElementById('heroSearch').addEventListener('keydown', e => {
+        if (e.key === 'Enter') handleHeroSearch();
+    });
+
+    document.getElementById('chatCta').addEventListener('click', e => {
+        e.preventDefault();
+        if (typeof openChat === 'function') openChat();
+        else window.location.href = '/listings';
+    });
+
+    // Navbar status
     document.addEventListener('DOMContentLoaded', async () => {
-        await checkBackendStatus();
-        await checkOllamaStatus();
-        await loadDashboardMetrics();
-        await checkEngineStatus();
-        
-        // Refresh status every 5 seconds
+        try {
+            const r = await fetch('/api/agents/profile/1');
+            updateStatusIndicator('backendStatus', r.ok);
+        } catch { updateStatusIndicator('backendStatus', false); }
+
+        try {
+            const r = await fetch('http://localhost:11434/api/tags');
+            updateStatusIndicator('ollamaStatus', r.ok);
+        } catch { updateStatusIndicator('ollamaStatus', false); }
+
         setInterval(async () => {
-            await checkBackendStatus();
-            await checkOllamaStatus();
+            try { updateStatusIndicator('backendStatus', (await fetch('/api/agents/profile/1')).ok); } catch { updateStatusIndicator('backendStatus', false); }
+            try { updateStatusIndicator('ollamaStatus', (await fetch('http://localhost:11434/api/tags')).ok); } catch { updateStatusIndicator('ollamaStatus', false); }
         }, 5000);
     });
 
-    async function checkBackendStatus() {
-        try {
-            const response = await fetch('/api/agents/profile/1', { method: 'GET' });
-            if (response.ok) {
-                updateStatusIndicator('backendStatus', true);
-                document.getElementById('systemStatus').textContent = 'Sistem Hazır';
-            } else {
-                throw new Error('Backend unreachable');
-            }
-        } catch (error) {
-            updateStatusIndicator('backendStatus', false);
-            document.getElementById('systemStatus').textContent = 'Sistem Offline';
-        }
-    }
-
-    async function checkOllamaStatus() {
-        try {
-            const response = await fetch('http://localhost:11434/api/tags', { method: 'GET' });
-            if (response.ok) {
-                updateStatusIndicator('ollamaStatus', true);
-                document.getElementById('ollamaStatusText').textContent = 'Çalışıyor';
-            } else {
-                throw new Error('Ollama unreachable');
-            }
-        } catch (error) {
-            updateStatusIndicator('ollamaStatus', false);
-            document.getElementById('ollamaStatusText').textContent = 'Offline';
-        }
-    }
-
-    async function loadDashboardMetrics() {
-        try {
-            // Load listings count
-            const listingsResponse = await fetch('/api/listings?limit=1');
-            if (listingsResponse.ok) {
-                const data = await listingsResponse.json();
-                document.getElementById('totalListings').textContent = data.total || '0';
-            }
-        } catch (error) {
-            console.error('Error loading metrics:', error);
-        }
-    }
-
-    async function checkEngineStatus() {
-        // Profile
-        updateEngineStatus('profileStatus', 'profileStatusText', 'Eğitildi');
-        // Lifestyle
-        updateEngineStatus('lifestyleStatus', 'lifestyleStatusText', 'Hazır');
-        // Price
-        updateEngineStatus('priceStatus', 'priceStatusText', 'Eğitildi');
-        // Comparison
-        updateEngineStatus('comparisonStatus', 'comparisonStatusText', 'Hazır');
-        // Recommendation
-        updateEngineStatus('recommendationStatus', 'recommendationStatusText', 'Eğitildi');
-    }
-
-    async function trainAllModels() {
-        const button = event.target;
-        button.disabled = true;
-        document.getElementById('trainingProgress').style.display = 'block';
-        
-        try {
-            const response = await fetch('/api/agents/train-all', { method: 'GET' });
-            const data = await response.json();
-            
-            if (response.ok) {
-                showToast('Tüm modeller başarıyla eğitildi!', 'success');
-                document.getElementById('trainingStatus').textContent = 'Eğitim tamamlandı!';
-                document.getElementById('progressFill').style.width = '100%';
-                
-                setTimeout(() => {
-                    document.getElementById('trainingProgress').style.display = 'none';
-                    document.getElementById('progressFill').style.width = '0%';
-                    button.disabled = false;
-                    checkEngineStatus();
-                }, 2000);
-            } else {
-                showToast('Eğitim başarısız: ' + data.detail, 'error');
-                button.disabled = false;
-            }
-        } catch (error) {
-            showToast('Hata: ' + error.message, 'error');
-            button.disabled = false;
-        }
-    }
-
-    function updateEngineStatus(statusDotId, statusTextId, text) {
-        const dot = document.getElementById(statusDotId);
-        const textEl = document.getElementById(statusTextId);
-        dot.classList.add('active');
-        textEl.textContent = text;
-    }
-
-    function updateStatusIndicator(id, isActive) {
-        const element = document.getElementById(id);
-        const dot = element.querySelector('.status-dot');
-        if (isActive) {
-            dot.classList.add('active');
-        } else {
-            dot.classList.remove('active');
-        }
-    }
-
-    function navigateTo(path) {
-        window.location.href = path;
+    function updateStatusIndicator(id, active) {
+        const dot = document.getElementById(id)?.querySelector('.status-dot');
+        if (!dot) return;
+        dot.classList.toggle('active', active);
     }
 </script>
 {% endblock %}

@@ -17,23 +17,52 @@ from app.models.listing import Listing
 logger = logging.getLogger(__name__)
 
 KNOWN_DISTRICTS = [
-    "kadikoy", "besiktas", "uskudar", "atasehir", "beylikduzu",
-    "sisli", "sariyer", "bakirkoy", "maltepe", "pendik", "kartal",
-    "beyoglu", "fatih", "bahcelievler",
+    # İstanbul Avrupa
+    "besiktas", "sisli", "beyoglu", "fatih", "eyup", "kagithane",
+    "bakirkoy", "bahcelievler", "gungoren", "bagcilar", "esenler",
+    "zeytinburnu", "avcilar", "buyukcekmece", "catalca", "silivri",
+    "beylikduzu", "esenyurt", "basaksehir", "arnavutkoy",
+    "gaziosmanpasa", "sultangazi", "bayrampasa",
+    # İstanbul Anadolu
+    "kadikoy", "uskudar", "atasehir", "maltepe", "kartal", "pendik",
+    "tuzla", "sancaktepe", "sultanbeyli", "cekmekoy", "umraniye",
+    "beykoz", "adalar", "sariyer",
+    # Ankara
+    "cankaya", "kecioren", "mamak", "yenimahalle", "etimesgut",
+    "sincan", "altindag", "pursaklar", "golbasi", "cankiri",
+    # İzmir
+    "karsiyaka", "bornova", "buca", "konak", "cigli", "bayrakli",
+    "gaziemir", "kemeralti",
 ]
 
-_QUIET_WORDS = ("sessiz", "sakin", "huzurlu", "rahat")
-_CENTRAL_WORDS = ("merkez", "merkezi", "istanbulun icinde", "orta")
-_LUXURY_WORDS = ("luks", "premium", "yuksek", "pahalı", "bahçeli", "villa")
-_BUDGET_WORDS = ("ucuz", "uygun", "ekonomik", "az para")
-_FAMILY_WORDS = ("aile", "cocuklu", "çocuklu", "geniş", "cocuk var", "çocuk var")
-_INVEST_WORDS = ("yatirim", "yatırım", "gelir", "kiralık potansiyel")
-_PET_WORDS = ("köpek", "kopek", "kedi", "evcil hayvan", "bahçe", "bahce", "pet friendly", "hayvan")
-_STUDENT_WORDS = ("ogrenci", "öğrenci", "üniversite", "universitesi", "ders", "okul")
-_ELDERLY_WORDS = ("yaşlı", "yasli", "emekli", "asansor", "asansör", "zemin", "giriş")
-_REMOTE_WORDS = ("evden calis", "home office", "ofis", "calisma odasi", "net", "internet")
-_NATURE_WORDS = ("orman", "park", "yeşil", "yesil", "doğa", "doga", "ağaç", "agac", "nehir")
-_NIGHTLIFE_WORDS = ("gece", "bar", "restoran", "eğlence", "kafe", "alışveriş", "alisveris")
+_QUIET_WORDS = ("sessiz", "sakin", "huzurlu", "rahat", "gomultu", "tenha", "kalabalik degil")
+_CENTRAL_WORDS = ("merkez", "merkezi", "sehir merkezi", "istanbulun icinde", "sehrin ortasi")
+_LUXURY_WORDS = ("luks", "premium", "pahali", "villa", "rezidans", "ozel proje", "butik proje")
+_BUDGET_WORDS = ("ucuz", "uygun fiyat", "ekonomik", "az para", "butce", "hesapli")
+_INVEST_WORDS = ("yatirim", "yatirimlik", "kira getirisi", "deger kazanir", "kiralik potansiyel")
+_PET_WORDS = ("kopek", "kedi", "evcil hayvan", "hayvan")
+_STUDENT_WORDS = ("ogrenci", "universite", "universitesi", "ders", "kampus")
+_REMOTE_WORDS = ("evden calis", "uzaktan calis", "home office", "calisma odasi", "calismak icin")
+_NATURE_WORDS = ("orman", "yesil alan", "doga", "agac", "nehir", "koy", "bahceli semt")
+_NIGHTLIFE_WORDS = ("gece hayati", "bar", "eglence mekan", "kafe cok", "alisveris merkez")
+_FAMILY_WORDS = ("aile", "cocuklu", "genis aile", "buyuk aile", "ebeveyn")
+_ELDERLY_WORDS = ("yasli", "emekli", "nine", "dede", "buyukanne", "buyukbaba")
+_TRANSPORT_WORDS = ("metro", "metrobus", "otobus", "tramvay", "ulasim", "toplu tasima", "durak", "istasyon", "raylı sistem")
+_NEWLYWED_WORDS = ("yeni evli", "yeni evlendik", "nisanliyiz", "nisanlandi", "evleniyoruz", "evliyoruz", "cift olarak", "iki kisilik yasam")
+
+# Turkish number words → int (Turkish only)
+_TR_NUMS: dict[str, int] = {
+    "bir": 1, "iki": 2, "uc": 3, "dort": 4, "bes": 5,
+    "alti": 6, "yedi": 7, "sekiz": 8, "dokuz": 9,
+}
+_NUM_PAT = r"(\d+|bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz)"
+
+
+def _parse_num(s: str) -> Optional[int]:
+    s = _strip(s).strip()
+    if s.isdigit():
+        return int(s)
+    return _TR_NUMS.get(s)
 
 
 @dataclass
@@ -46,6 +75,7 @@ class ChatFilters:
     min_area: Optional[float] = None
     max_area: Optional[float] = None
     min_lifestyle: Optional[float] = None
+    max_building_age: Optional[int] = None
     sort_by: str = "lifestyle_score"
     keywords: list[str] = field(default_factory=list)
     context: str = ""
@@ -77,12 +107,14 @@ def parse_message(message: str) -> ChatFilters:
     f = ChatFilters()
     text = _strip(message)
 
+    # --- District ---
     for d in KNOWN_DISTRICTS:
         if d in text:
             f.district = d
             f.keywords.append(d.title())
             break
 
+    # --- Room layout: "3+1", "2 oda", "iki tane oda" ---
     layout = re.search(r"(\d)\s*\+\s*(\d)", text)
     if layout:
         rooms = int(layout.group(1)) + int(layout.group(2))
@@ -90,21 +122,22 @@ def parse_message(message: str) -> ChatFilters:
         f.max_rooms = rooms
         f.keywords.append(f"{layout.group(1)}+{layout.group(2)}")
     else:
-        oda = re.search(r"(\d)\s*oda", text)
+        oda = re.search(_NUM_PAT + r"\s*(?:tane\s*)?oda", text)
         if oda:
-            n = int(oda.group(1))
+            n = _parse_num(oda.group(1)) or int(oda.group(1)) if oda.group(1).isdigit() else 1
             f.min_rooms = n
             f.max_rooms = n + 1
             f.keywords.append(f"{n} oda")
 
+    # --- Price ceiling: "en fazla 5 milyon", "bütçem 3 milyon", "X TL'yi geçmesin" ---
     cap = re.search(
-        r"(?:max(?:imum)?|en fazla|altinda|altında|alti|altı|kadar)\s*"
+        r"(?:en fazla|altinda|kadar|gecmesin|butcem|butcemiz|paramiz|param|max)\s*"
         r"(\d+(?:[.,]\d+)?)\s*(milyon|m|bin|b|tl|k)?",
         text,
     )
     if not cap:
         cap = re.search(
-            r"(\d+(?:[.,]\d+)?)\s*(milyon|m|bin|b|tl|k)\s*(?:altinda|altında|alti|alti|kadar|max)",
+            r"(\d+(?:[.,]\d+)?)\s*(milyon|m|bin|b|tl|k)\s*(?:altinda|kadar|gecmesin|max)",
             text,
         )
     if cap:
@@ -113,8 +146,9 @@ def parse_message(message: str) -> ChatFilters:
         if v:
             f.max_price = v
 
+    # --- Price floor ---
     floor = re.search(
-        r"(?:min(?:imum)?|en az|uzeri|üzeri|ustu|üstü|baslayan|başlayan)\s*"
+        r"(?:en az|uzeri|ustu|baslayan)\s*"
         r"(\d+(?:[.,]\d+)?)\s*(milyon|m|bin|b|tl|k)?",
         text,
     )
@@ -124,62 +158,189 @@ def parse_message(message: str) -> ChatFilters:
         if v:
             f.min_price = v
 
+    # --- Area: "120 m2", "150 metrekare" ---
     area = re.search(r"(\d{2,4})\s*(?:m2|m²|metre|metrekare)", text)
     if area:
         f.min_area = float(area.group(1))
         f.keywords.append(f"{int(area.group(1))} m²")
 
+    # --- Explicit min rooms: "en az 3 oda", "minimum 2 oda" ---
+    if f.min_rooms is None:
+        min_room_m = re.search(r"(?:en az|minimum|min)\s*" + _NUM_PAT + r"\s*(?:tane\s*)?oda", text)
+        if min_room_m:
+            n = _parse_num(min_room_m.group(1)) or 1
+            f.min_rooms = n
+            f.keywords.append(f"en az {n} oda")
+
+    # --- Studio / 1+0 ---
+    if re.search(r"(?:studyo|studio|1\s*\+\s*0)", text):
+        f.min_rooms = 1
+        f.max_rooms = 2
+        if "stüdyo" not in f.keywords:
+            f.keywords.append("stüdyo")
+        if not f.context:
+            f.context = "studio"
+
+    # --- Building age: "yeni bina", "sıfır bina", "depreme dayanıklı" ---
+    if re.search(r"(?:yeni bina|sifir bina|sifir daire|az yasinda|depreme dayanikli|yeni yapili)", text):
+        f.max_building_age = 10
+        if "yeni bina" not in f.keywords:
+            f.keywords.append("yeni bina")
+
+    # --- Spacious preference: "geniş ev", "büyük daire", "ferah" ---
+    if re.search(r"(?:buyuk|genis|ferah)\s*(?:ev|daire|alan|oda|mekan)?", text):
+        if f.min_area is None:
+            f.min_area = 100
+        if "geniş" not in f.keywords:
+            f.keywords.append("geniş")
+
+    # --- Pets ---
     if any(w in text for w in _PET_WORDS):
         f.keywords.append("evcil hayvan dostu")
         f.min_lifestyle = 6.5
         f.context = "pets"
+
+    # --- Student ---
     if any(w in text for w in _STUDENT_WORDS):
-        f.keywords.append("ogrenciye uygun")
+        f.keywords.append("öğrenciye uygun")
         if f.max_price is None:
             f.max_price = 2_500_000
         f.min_lifestyle = 7.0
         f.context = "student"
-    if any(w in text for w in _FAMILY_WORDS):
+
+    # --- Newly married / young couple ---
+    if any(w in text for w in _NEWLYWED_WORDS):
+        if f.min_rooms is None:
+            f.min_rooms = 2
+        if not f.context:
+            f.keywords.append("çifte uygun")
+            f.context = "newlywed"
+
+    # --- Children (number-aware) ---
+    # "3 çocuğum", "iki tane çocuk", "birkaç çocuk", "çocuklarım var"
+    n_kids = None
+    child_m = re.search(_NUM_PAT + r"\s*(?:tane\s*)?(?:cocuk|kiz|oglan|bebek|torun|cocugum|cocuklarim)", text)
+    if child_m:
+        n_kids = _parse_num(child_m.group(1)) or 1
+    elif re.search(r"birka[c]\s*(?:tane\s*)?(?:cocuk|kiz|torun)", text):
+        n_kids = 2
+    elif re.search(r"(?:cocugum|cocuklarim|kucuk cocuklar?)\s*var", text):
+        n_kids = 1
+
+    if n_kids is not None:
+        if f.min_rooms is None or f.min_rooms < n_kids:
+            f.min_rooms = n_kids
+        f.min_lifestyle = max(f.min_lifestyle or 0, 7.5)
+        if "okul yakını" not in f.keywords:
+            f.keywords.extend(["okul yakını", f"{n_kids} çocuklu"])
+        f.context = "family_kids"
+    elif any(w in text for w in _FAMILY_WORDS):
         f.keywords.append("aileye uygun")
         if f.min_rooms is None:
             f.min_rooms = 3
         f.min_lifestyle = 7.5
         f.context = "family"
-    if any(w in text for w in _ELDERLY_WORDS):
-        f.keywords.append("yasli dostu")
+
+    # --- Household size: "4 kişilik aile", "5 kişi" ---
+    household_m = re.search(_NUM_PAT + r"\s*(?:tane\s*)?(?:kisilik|kisili|kisi)\s*(?:aile|ev|hane)?", text)
+    if household_m and n_kids is None:
+        n_people = _parse_num(household_m.group(1)) or 2
+        implied_rooms = max(n_people - 1, 2)
+        if f.min_rooms is None or f.min_rooms < implied_rooms:
+            f.min_rooms = implied_rooms
+        if not f.context:
+            f.keywords.append(f"{n_people} kişilik aile")
+            f.context = "family"
+
+    # --- Elderly care (number-aware) ---
+    # "2 yaşlı", "annem babam için", "büyükannem var"
+    elderly_m = re.search(_NUM_PAT + r"\s*(?:tane\s*)?(?:yasli|emekli|buyukanne|buyukbaba|nine|dede)", text)
+    has_elderly_rel = bool(re.search(
+        r"(?:annem|babam|annemin|babamin|anne.*baba|baba.*anne|buyukanne|buyukbaba|nine|dedem)",
+        text,
+    ))
+    if elderly_m or has_elderly_rel:
+        n_elderly = _parse_num((elderly_m.group(1) if elderly_m else None) or "2") or 2
+        implied_rooms = max(n_elderly + 1, 2)
+        if f.min_rooms is None or f.min_rooms < implied_rooms:
+            f.min_rooms = implied_rooms
+        f.min_lifestyle = max(f.min_lifestyle or 0, 7.0)
+        for kw in ("hastane yakını", "asansörlü"):
+            if kw not in f.keywords:
+                f.keywords.append(kw)
+        f.context = "elderly_care"
+    elif any(w in text for w in _ELDERLY_WORDS):
+        f.keywords.append("yaşlı dostu")
         if f.min_rooms is None:
             f.min_rooms = 2
         f.min_lifestyle = 6.0
         f.context = "elderly"
+
+    # --- Remote work ---
     if any(w in text for w in _REMOTE_WORDS):
-        f.keywords.append("evden calisma")
-        f.min_lifestyle = 6.0
-        f.context = "remote"
+        if "evden çalışma" not in f.keywords:
+            f.keywords.append("evden çalışma")
+        f.min_lifestyle = max(f.min_lifestyle or 0, 6.0)
+        if not f.context:
+            f.context = "remote"
+
+    # --- Nature / green areas ---
     if any(w in text for w in _NATURE_WORDS):
-        f.keywords.append("dogal")
-        f.min_lifestyle = 7.5
-        f.context = "nature"
+        if "doğal" not in f.keywords:
+            f.keywords.append("doğal")
+        f.min_lifestyle = max(f.min_lifestyle or 0, 7.5)
+        if not f.context:
+            f.context = "nature"
+
+    # --- Nightlife / social ---
     if any(w in text for w in _NIGHTLIFE_WORDS):
-        f.keywords.append("aktif sosyal")
-        f.context = "nightlife"
+        if "aktif sosyal" not in f.keywords:
+            f.keywords.append("aktif sosyal")
+        if not f.context:
+            f.context = "nightlife"
+
+    # --- Transport proximity ---
+    if any(w in text for w in _TRANSPORT_WORDS):
+        if "toplu taşıma yakını" not in f.keywords:
+            f.keywords.append("toplu taşıma yakını")
+
+    # --- Building features: balkon, bahçe, asansör, garaj, güvenlik, manzara ---
+    _feature_map = {
+        "asansor": "asansörlü", "balkon": "balkonlu", "bahceli ev": "bahçeli",
+        "garaj": "garajlı", "guvenlik": "güvenlikli", "kapici": "güvenlikli",
+        "yeni bina": "yeni bina", "sifir bina": "sıfır bina",
+        "deniz manzara": "deniz manzaralı", "bogaz manzara": "boğaz manzaralı",
+    }
+    for key, label in _feature_map.items():
+        if key in text and label not in f.keywords:
+            f.keywords.append(label)
+
+    # --- Price tier ---
     if any(w in text for w in _LUXURY_WORDS):
-        f.keywords.append("lüks")
+        if "lüks" not in f.keywords:
+            f.keywords.append("lüks")
         if f.min_price is None:
             f.min_price = 5_000_000
         f.sort_by = "price_desc"
     if any(w in text for w in _BUDGET_WORDS):
-        f.keywords.append("uygun fiyat")
+        if "uygun fiyat" not in f.keywords:
+            f.keywords.append("uygun fiyat")
         if f.max_price is None:
             f.max_price = 4_000_000
         f.sort_by = "price_asc"
+
+    # --- Ambiance & sorting ---
     if any(w in text for w in _QUIET_WORDS):
-        f.keywords.append("sakin")
-        f.min_lifestyle = 7.0
+        if "sakin" not in f.keywords:
+            f.keywords.append("sakin")
+        f.min_lifestyle = max(f.min_lifestyle or 0, 7.0)
     if any(w in text for w in _CENTRAL_WORDS):
-        f.keywords.append("merkez")
+        if "merkez" not in f.keywords:
+            f.keywords.append("merkez")
         f.sort_by = "lifestyle_score"
     if any(w in text for w in _INVEST_WORDS):
-        f.keywords.append("yatırımlık")
+        if "yatırımlık" not in f.keywords:
+            f.keywords.append("yatırımlık")
         f.sort_by = "price_asc"
         if f.max_price is None:
             f.max_price = 3_500_000
@@ -206,6 +367,8 @@ def match_listings(db: Session, filters: ChatFilters, limit: int = 5) -> list[Li
         q = q.filter(Listing.area_m2 <= filters.max_area)
     if filters.min_lifestyle is not None:
         q = q.filter(Listing.lifestyle_score >= filters.min_lifestyle)
+    if filters.max_building_age is not None:
+        q = q.filter(Listing.building_age <= filters.max_building_age)
 
     if filters.sort_by == "price_asc":
         q = q.order_by(asc(Listing.price))
@@ -233,16 +396,43 @@ def _contextual_explanation(context: str, picks: list[Listing]) -> str:
         return f"\n\n🎓 **Öğrenciye uygun**: {best.title} uygun fiyat ve merkezi konum. Sosyal yaşam puanı {best.lifestyle_score or 0:.1f}/10."
     elif context == "elderly":
         return f"\n\n👴 **Yaşlılar için**: {best.title} erişilebilir konumda, sağlık hizmetleri yakın (yaşam puanı {best.lifestyle_score or 0:.1f}/10)."
+    elif context == "family_kids":
+        return f"\n\n👨‍👩‍👧‍👦 **Çocuklu aile için**: {best.title} geniş {best.room_count_total} oda, okul ve oyun alanlarına yakın (yaşam puanı {best.lifestyle_score or 0:.1f}/10)."
+    elif context == "elderly_care":
+        return f"\n\n👴 **Yaşlı bakımı için**: {best.title} asansörlü, hastane ve sağlık merkezi yakın (yaşam puanı {best.lifestyle_score or 0:.1f}/10)."
     elif context == "remote":
         return f"\n\n💻 **Evden çalışma için**: {best.title} sessiz çevrede. İnternet ve ışık avantajlı."
     elif context == "nature":
         return f"\n\n🌳 **Doğaya yakın**: {best.title} yeşil alanlar ve parklar başında (yaşam puanı {best.lifestyle_score or 0:.1f}/10)."
     elif context == "nightlife":
         return f"\n\n🎉 **Sosyal ve aktif**: {best.title} kafe, bar ve restoranlar yakın. Eğlence merkezinde!"
+    elif context == "newlywed":
+        return f"\n\n💑 **Yeni çiftler için**: {best.title} modern ve merkezi, {best.room_count_total} oda (yaşam puanı {best.lifestyle_score or 0:.1f}/10)."
+    elif context == "transport":
+        return f"\n\n🚇 **Ulaşım odaklı**: {best.title} metro ve toplu taşıma hatlarına yakın (yaşam puanı {best.lifestyle_score or 0:.1f}/10)."
+    elif context == "studio":
+        return f"\n\n🏠 **Stüdyo/küçük daire**: {best.title} pratik ve ekonomik, {best.area_m2:.0f} m² (yaşam puanı {best.lifestyle_score or 0:.1f}/10)."
     return ""
 
 
+_GREETING_PAT = re.compile(
+    r"^(merhaba|selam|hey|iyi gunler|iyi aksam|nasilsin|nasilsiniz|naber|ne haber|nasil yardimci)\b"
+)
+
+
 def build_reply(message: str, filters: ChatFilters, picks: list[Listing], total: int) -> str:
+    if _GREETING_PAT.match(_strip(message)):
+        return (
+            "Merhaba! 👋 Ben EmlakAI chatbot'uyum, size ideal evi bulmak için buradayım.\n\n"
+            "Şunları anlayabilirim:\n"
+            "• Konum: *Kadıköy'de*, *Beşiktaş yakını*\n"
+            "• Oda: *3+1*, *en az 2 oda*, *stüdyo*\n"
+            "• Bütçe: *5 milyon altı*, *bütçem 3 milyon*\n"
+            "• Aile: *2 çocuğum var*, *4 kişilik aile*, *annem için*\n"
+            "• Özellik: *metro yakını*, *yeni bina*, *bahçeli*, *asansörlü*\n\n"
+            "Ne arıyorsunuz?"
+        )
+
     if not picks:
         bits = []
         if filters.district:
